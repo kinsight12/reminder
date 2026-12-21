@@ -1,5 +1,5 @@
-app.name=Faders
-app.version=v1.0.0
+app.name=Reminder
+app.version=v1.1.0
 tray.active=启用
 tray.messages=消息
 tray.options=设置
@@ -7,7 +7,7 @@ tray.about=关于
 tray.leave=离开
 tray.shutdown=关机
 tray.exit=退出
-tray.tooltip=Faders
+tray.tooltip=Reminder
 options.title=设置
 options.activity_timeout=活动间隔（分钟）
 options.fade_duration=遮罩时长（秒）
