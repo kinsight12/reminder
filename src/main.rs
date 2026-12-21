@@ -12,12 +12,12 @@ mod winapi;
 use std::time::Duration;
 
 use gpui::prelude::*;
+use gpui::single_instance::{SingleInstance, send_activate_to_existing};
 use gpui::{
     App, Application, Bounds, Context, KeyBinding, Keystroke, QuitMode, SharedString,
     SystemPowerEvent, Task, Timer, TitlebarOptions, TrayMenuItem, WindowBackgroundAppearance,
     WindowBounds, WindowHandle, WindowKind, WindowOptions, px, size,
 };
-use gpui::single_instance::{send_activate_to_existing, SingleInstance};
 
 use crate::about::AboutView;
 use crate::config::{Config, Message, MsgKind};
@@ -206,13 +206,13 @@ impl AppState {
                 id: "leave".into(),
             },
             TrayMenuItem::Action {
-                label: self.t("tray.shutdown"),
-                id: "shutdown".into(),
+                label: self.t("tray.exit"),
+                id: "exit".into(),
             },
             TrayMenuItem::Separator,
             TrayMenuItem::Action {
-                label: self.t("tray.exit"),
-                id: "exit".into(),
+                label: self.t("tray.shutdown"),
+                id: "shutdown".into(),
             },
         ]);
     }
@@ -256,22 +256,24 @@ impl AppState {
         self.tick_generation = self.tick_generation.wrapping_add(1);
         let generation = self.tick_generation;
         let this = cx.entity().downgrade();
-        let task = App::spawn(&*cx, async move |cx| loop {
-            Timer::after(Duration::from_secs(2)).await;
-            let Some(this) = this.upgrade() else { break };
-            let keep_running = match cx.update(|cx| {
-                this.update(cx, |s, cx| {
-                    if s.tick_generation != generation {
-                        return false;
-                    }
-                    s.on_tick(cx)
-                })
-            }) {
-                Ok(keep) => keep,
-                Err(_) => break,
-            };
-            if !keep_running {
-                break;
+        let task = App::spawn(&*cx, async move |cx| {
+            loop {
+                Timer::after(Duration::from_secs(2)).await;
+                let Some(this) = this.upgrade() else { break };
+                let keep_running = match cx.update(|cx| {
+                    this.update(cx, |s, cx| {
+                        if s.tick_generation != generation {
+                            return false;
+                        }
+                        s.on_tick(cx)
+                    })
+                }) {
+                    Ok(keep) => keep,
+                    Err(_) => break,
+                };
+                if !keep_running {
+                    break;
+                }
             }
         });
         self.tick = Some(task);
@@ -375,7 +377,10 @@ impl AppState {
         let cfg = self.config.clone();
         // Cover only the work area so the Windows taskbar stays visible and on
         // top of the reminder.
-        let bounds = cx.primary_display().map(|d| d.visible_bounds()).unwrap_or_default();
+        let bounds = cx
+            .primary_display()
+            .map(|d| d.visible_bounds())
+            .unwrap_or_default();
         match cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
